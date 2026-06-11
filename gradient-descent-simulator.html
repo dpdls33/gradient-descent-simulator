@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>경사하강법 시뮬레이터</title>
+  <style>
+    :root {
+      --ink: #17202a;
+      --muted: #667085;
+      --line: #d8dee8;
+      --panel: #ffffff;
+      --bg: #f5f7fb;
+      --accent: #0f766e;
+      --path: #d97706;
+      --danger: #b42318;
+      --shadow: 0 18px 55px rgba(24, 32, 42, 0.11);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    .app {
+      display: grid;
+      grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+      gap: 20px;
+      width: min(1220px, calc(100vw - 32px));
+      margin: 0 auto;
+      padding: 24px 0;
+    }
+    .sidebar, .main {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+    .sidebar {
+      padding: 18px;
+      align-self: start;
+    }
+    .main {
+      min-width: 0;
+      overflow: hidden;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      line-height: 1.25;
+    }
+    .sub {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    label {
+      display: block;
+      margin: 14px 0 6px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    input, select {
+      width: 100%;
+      height: 42px;
+      border: 1px solid #c7cfda;
+      border-radius: 6px;
+      padding: 0 11px;
+      font: inherit;
+      color: var(--ink);
+      background: #fff;
+    }
+    input:focus, select:focus {
+      outline: 3px solid rgba(15, 118, 110, 0.18);
+      border-color: var(--accent);
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .equation {
+      margin-top: 16px;
+      padding: 12px;
+      border: 1px solid #cfe2df;
+      border-radius: 8px;
+      background: #eef8f6;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .equation code {
+      display: block;
+      margin-top: 6px;
+      color: #0f4f4a;
+      white-space: normal;
+    }
+    .error {
+      display: none;
+      margin-top: 12px;
+      color: var(--danger);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--line);
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      width: min(560px, 100%);
+    }
+    .stat {
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fafbfe;
+      min-width: 0;
+    }
+    .stat span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 3px;
+    }
+    .stat strong {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 16px;
+    }
+    .canvas-wrap {
+      padding: 16px 18px 8px;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 430px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 10px 2px 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .key {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .swatch {
+      width: 18px;
+      height: 3px;
+      border-radius: 99px;
+      background: var(--accent);
+    }
+    .swatch.path { background: var(--path); }
+    .table-wrap {
+      max-height: 260px;
+      overflow: auto;
+      border-top: 1px solid var(--line);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 9px 12px;
+      border-bottom: 1px solid #edf0f5;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #f8fafc;
+      color: #344054;
+      z-index: 1;
+    }
+    th:first-child, td:first-child { text-align: center; }
+    @media (max-width: 860px) {
+      .app {
+        grid-template-columns: 1fr;
+        width: min(100vw - 24px, 680px);
+        padding: 12px 0;
+      }
+      .toolbar {
+        align-items: stretch;
+        flex-direction: column;
+      }
+      .stats { grid-template-columns: 1fr; }
+      canvas { height: 360px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <h1>경사하강법 시뮬레이터</h1>
+      <p class="sub">초기값, 학습률, 함수식을 바꾸면 식 <strong>x(t+1) = x(t) - 학습률 * f'(x(t))</strong>에 따라 이동 경로가 갱신됩니다.</p>
+
+      <label for="preset">예제 함수</label>
+      <select id="preset">
+        <option value="x*x">f(x) = x^2</option>
+        <option value="(x-3)*(x-3)+2">f(x) = (x - 3)^2 + 2</option>
+        <option value="x*x*x*x - 3*x*x + 2">f(x) = x^4 - 3x^2 + 2</option>
+        <option value="sin(x) + 0.08*x*x">f(x) = sin(x) + 0.08x^2</option>
+        <option value="custom">직접 입력</option>
+      </select>
+
+      <label for="func">함수 f(x)</label>
+      <input id="func" value="x*x" spellcheck="false">
+
+      <div class="row">
+        <div>
+          <label for="x0">초기값 x0</label>
+          <input id="x0" type="number" step="0.1" value="7">
+        </div>
+        <div>
+          <label for="lr">학습률</label>
+          <input id="lr" type="number" step="0.01" min="0" value="0.12">
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="steps">반복 횟수</label>
+          <input id="steps" type="number" step="1" min="1" max="200" value="32">
+        </div>
+        <div>
+          <label for="range">그래프 범위</label>
+          <input id="range" type="number" step="1" min="2" value="10">
+        </div>
+      </div>
+
+      <div class="equation">
+        경사하강법식
+        <code>x(t+1) = x(t) - η · f'(x(t))</code>
+        <code>f'(x)는 중앙차분으로 근사합니다.</code>
+      </div>
+      <div id="error" class="error"></div>
+    </aside>
+
+    <main class="main">
+      <section class="toolbar">
+        <div>
+          <strong>함수 그래프와 하강 경로</strong>
+          <p class="sub" style="margin: 4px 0 0;">점은 각 반복의 위치이며, 주황색 선은 이동 순서입니다.</p>
+        </div>
+        <div class="stats">
+          <div class="stat"><span>현재 x</span><strong id="finalX">-</strong></div>
+          <div class="stat"><span>현재 f(x)</span><strong id="finalY">-</strong></div>
+          <div class="stat"><span>마지막 기울기</span><strong id="finalGrad">-</strong></div>
+        </div>
+      </section>
+
+      <section class="canvas-wrap">
+        <canvas id="chart"></canvas>
+        <div class="legend">
+          <span class="key"><span class="swatch"></span>함수 f(x)</span>
+          <span class="key"><span class="swatch path"></span>경사하강 경로</span>
+        </div>
+      </section>
+
+      <section class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>t</th>
+              <th>x(t)</th>
+              <th>f(x)</th>
+              <th>f'(x)</th>
+              <th>x(t+1)</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const inputs = ["preset", "func", "x0", "lr", "steps", "range"].map($);
+    const allowed = {
+      sin: Math.sin, cos: Math.cos, tan: Math.tan, exp: Math.exp, log: Math.log,
+      sqrt: Math.sqrt, abs: Math.abs, pow: Math.pow, min: Math.min, max: Math.max,
+      PI: Math.PI, E: Math.E
+    };
+
+    function compile(expression) {
+      const jsExpression = expression.replace(/\^/g, "**");
+      return Function("x", "m", `with (m) { return ${jsExpression}; }`);
+    }
+
+    function f(fn, x) {
+      const value = fn(x, allowed);
+      if (!Number.isFinite(value)) throw new Error("함수값이 유한하지 않습니다.");
+      return value;
+    }
+
+    function grad(fn, x) {
+      const h = 1e-5 * Math.max(1, Math.abs(x));
+      return (f(fn, x + h) - f(fn, x - h)) / (2 * h);
+    }
+
+    function simulate(fn, x0, lr, steps) {
+      const points = [];
+      let x = x0;
+      for (let t = 0; t < steps; t += 1) {
+        const y = f(fn, x);
+        const g = grad(fn, x);
+        const nextX = x - lr * g;
+        points.push({ t, x, y, g, nextX });
+        x = nextX;
+        if (!Number.isFinite(x)) throw new Error("계산이 발산했습니다. 학습률을 낮춰보세요.");
+      }
+      points.push({ t: steps, x, y: f(fn, x), g: grad(fn, x), nextX: x });
+      return points;
+    }
+
+    function nice(n) {
+      if (!Number.isFinite(n)) return "-";
+      if (Math.abs(n) >= 10000 || (Math.abs(n) < 0.001 && n !== 0)) return n.toExponential(3);
+      return n.toFixed(5).replace(/0+$/, "").replace(/\.$/, "");
+    }
+
+    function draw(fn, points, range) {
+      const canvas = $("chart");
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const w = rect.width;
+      const h = rect.height;
+      const pad = { l: 54, r: 18, t: 18, b: 42 };
+      const samples = [];
+      const ys = [];
+      for (let i = 0; i <= 420; i += 1) {
+        const x = -range + (2 * range * i) / 420;
+        try {
+          const y = f(fn, x);
+          samples.push({ x, y });
+          ys.push(y);
+        } catch (_) {}
+      }
+      points.forEach((p) => ys.push(p.y));
+      const yMin = Math.min(...ys);
+      const yMax = Math.max(...ys);
+      const margin = Math.max(1, (yMax - yMin) * 0.12);
+      const minY = yMin - margin;
+      const maxY = yMax + margin;
+      const sx = (x) => pad.l + ((x + range) / (2 * range)) * (w - pad.l - pad.r);
+      const sy = (y) => pad.t + ((maxY - y) / (maxY - minY || 1)) * (h - pad.t - pad.b);
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = "#e5e9f0";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = 0; i <= 8; i += 1) {
+        const x = pad.l + (w - pad.l - pad.r) * i / 8;
+        ctx.moveTo(x, pad.t);
+        ctx.lineTo(x, h - pad.b);
+      }
+      for (let i = 0; i <= 6; i += 1) {
+        const y = pad.t + (h - pad.t - pad.b) * i / 6;
+        ctx.moveTo(pad.l, y);
+        ctx.lineTo(w - pad.r, y);
+      }
+      ctx.stroke();
+
+      if (-range <= 0 && 0 <= range) {
+        ctx.strokeStyle = "#aab4c1";
+        ctx.beginPath();
+        ctx.moveTo(sx(0), pad.t);
+        ctx.lineTo(sx(0), h - pad.b);
+        ctx.stroke();
+      }
+      if (minY <= 0 && 0 <= maxY) {
+        ctx.strokeStyle = "#aab4c1";
+        ctx.beginPath();
+        ctx.moveTo(pad.l, sy(0));
+        ctx.lineTo(w - pad.r, sy(0));
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = "#0f766e";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      samples.forEach((p, i) => {
+        if (i === 0) ctx.moveTo(sx(p.x), sy(p.y));
+        else ctx.lineTo(sx(p.x), sy(p.y));
+      });
+      ctx.stroke();
+
+      ctx.strokeStyle = "#d97706";
+      ctx.fillStyle = "#d97706";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      points.forEach((p, i) => {
+        const x = sx(Math.max(-range, Math.min(range, p.x)));
+        const y = sy(p.y);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      points.forEach((p, i) => {
+        const x = sx(Math.max(-range, Math.min(range, p.x)));
+        const y = sy(p.y);
+        ctx.beginPath();
+        ctx.arc(x, y, i === 0 ? 5 : 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = i === 0 ? "#18202a" : "#d97706";
+        ctx.fill();
+      });
+
+      ctx.fillStyle = "#667085";
+      ctx.font = "12px Arial";
+      ctx.textAlign = "center";
+      ctx.fillText(`x: -${range} ~ ${range}`, (pad.l + w - pad.r) / 2, h - 13);
+      ctx.textAlign = "right";
+      ctx.fillText(`f(x): ${nice(minY)} ~ ${nice(maxY)}`, w - pad.r, 16);
+    }
+
+    function render() {
+      const error = $("error");
+      error.style.display = "none";
+      try {
+        const fn = compile($("func").value.trim());
+        const x0 = Number($("x0").value);
+        const lr = Number($("lr").value);
+        const steps = Math.max(1, Math.min(200, Math.floor(Number($("steps").value))));
+        const range = Math.max(2, Number($("range").value));
+        if (![x0, lr, steps, range].every(Number.isFinite)) throw new Error("숫자 입력값을 확인하세요.");
+        const points = simulate(fn, x0, lr, steps);
+        const last = points[points.length - 1];
+        $("finalX").textContent = nice(last.x);
+        $("finalY").textContent = nice(last.y);
+        $("finalGrad").textContent = nice(last.g);
+        $("rows").innerHTML = points.slice(0, -1).map((p) => `
+          <tr>
+            <td>${p.t}</td>
+            <td>${nice(p.x)}</td>
+            <td>${nice(p.y)}</td>
+            <td>${nice(p.g)}</td>
+            <td>${nice(p.nextX)}</td>
+          </tr>
+        `).join("");
+        draw(fn, points, range);
+      } catch (err) {
+        error.textContent = err.message || "계산 중 오류가 발생했습니다.";
+        error.style.display = "block";
+      }
+    }
+
+    $("preset").addEventListener("change", () => {
+      if ($("preset").value !== "custom") $("func").value = $("preset").value;
+      render();
+    });
+    $("func").addEventListener("input", () => {
+      $("preset").value = "custom";
+      render();
+    });
+    inputs.forEach((input) => input.addEventListener("input", render));
+    window.addEventListener("resize", render);
+    render();
+  </script>
+</body>
+</html>
